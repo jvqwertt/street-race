@@ -4,7 +4,18 @@
   "private": true,
   "description": "Online browser street racing with friends",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "three": "0.128.0", "ws": "8.18.0" }
+  "scripts": {
+    "start": "node server.js",
+    "build:cars": "node tools/build-cars.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "three": "0.128.0",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.2.1"
+  }
 }

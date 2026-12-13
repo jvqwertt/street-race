@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street Race · Showroom</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f8f9fc;background:#101319;font:15px system-ui,sans-serif}
+main{width:95%;max-width:2020px;margin:0 auto;padding:5vh 0}
+header,.toolbar,.colors,footer,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{font-weight:950;font-size:19px;letter-spacing:-.7px;font-style:italic;text-transform:uppercase}
+.mark{background:repeating-linear-gradient(90deg,#d4fe47 0 8px,transparent 8px 12px);width:32px;height:20px;transform:skew(-22deg)}
+h1{font-size:clamp(34px,4vw,70px);letter-spacing:-.055em;margin:4vh 0 2vh}
+.toolbar{justify-content:space-between;margin-bottom:24px}
+button{color:inherit;font:inherit;font-weight:600;cursor:pointer;background:#222731;border:1px solid #383f4c;border-radius:9px;padding:10px 15px}
+button:hover{border-color:white}
+button[aria-pressed=true]:not(.chip){background:#d4fe47;color:#14171c}
+.chip{background:var(--color);border-radius:50%;width:29px;height:29px;padding:0}
+.chip[aria-pressed=true]{outline:2px solid white;outline-offset:3px}
+.colors span,footer{color:#b4bdce}
+.colors span{margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+article{border-radius:16px;overflow:hidden;background:#1d212a}
+.view{height:clamp(200px,21vw,450px);touch-action:pan-y;cursor:grab}
+.view:active{cursor:grabbing}
+canvas{display:block;width:100%;height:100%}
+.info{padding:18px}
+h2{font-size:clamp(20px,2vw,34px);letter-spacing:-.04em;margin:4px 0 12px;text-transform:capitalize}
+small{font-weight:700;color:#d4fe47;letter-spacing:.11em;text-transform:uppercase;font-size:10px}
+.stats{color:#c6cedd;font-size:clamp(12px,1vw,16px);font-variant-numeric:tabular-nums}
+footer{margin-top:22px;font-size:14px}
+@media(max-width:699px){main{width:92%;padding:24px 0}.grid{grid-template-columns:1fr}.view{height:76vw}.toolbar{gap:20px}.info{padding:14px 18px}.actions{font-size:14px}h2{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+<header><i class="mark"></i>Street Race</header>
+<h1>Showroom</h1>
+<div class="toolbar">
+<div class="colors"><span>Paint</span></div>
+<div class="actions">
+<button id="rotate" aria-pressed="true">Auto-rotate</button>
+<button id="drive" aria-pressed="false">Spin &amp; steer</button>
+</div>
+</div>
+<section class="grid" aria-label="Car models"></section>
+<footer>Drag a car to inspect it from another angle.</footer>
+</main>
+<script src="/vendor/three/build/three.min.js"></script>
+<script src="/vendor/three/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const views=[];
+const loader=new THREE.GLTFLoader();
+const rotate=document.querySelector('#rotate'), drive=document.querySelector('#drive');
+const active=button=>button.getAttribute('aria-pressed')==='true';
+for(const button of [drive,rotate]) button.onclick=()=>button.setAttribute('aria-pressed',!active(button));
+
+const colors={Red:'#f33327',Blue:'#1879fe',Yellow:'#ffb908',White:'#fafbff',Black:'#22232a'};
+let chosen;
+function recolor(view){
+  const hex=chosen||view.color;
+  for(const mat of view.paint) mat.color.set(hex).convertSRGBToLinear();
+}
+for(const [name,value] of Object.entries(colors)){
+  const chip=document.createElement('button');
+  chip.className='chip';
+  chip.title=name;
+  chip.setAttribute('aria-label',name);
+  chip.setAttribute('aria-pressed',false);
+  chip.style.setProperty('--color',value);
+  chip.onclick=()=>{
+    chosen=chosen===value?null:value;
+    for(const c of document.querySelectorAll('.chip')) c.setAttribute('aria-pressed',c===chip && !!chosen);
+    views.forEach(recolor);
+  };
+  document.querySelector('.colors').append(chip);
+}
+
+async function setup(name,style,color){
+  const card=document.createElement('article');
+  card.innerHTML='<div class="view"></div><div class="info"><small>'+style+'</small><h2>'+name+
+    '</h2><div class="stats">Loading…</div></div>';
+  document.querySelector('.grid').append(card);
+  const area=card.firstChild, stats=card.querySelector('.stats');
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(29,1,.1,80);
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(Math.max(1.5,devicePixelRatio),2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  area.append(renderer.domElement);
+  scene.background=new THREE.Color(0xb9dbf7);
+  scene.fog=new THREE.Fog(scene.background,15,32);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),
+    new THREE.MeshStandardMaterial({color:new THREE.Color(0x96a6b3).convertSRGBToLinear()}));
+  ground.rotation.x=-Math.PI/2;
+  ground.receiveShadow=true;
+  const sun=new THREE.DirectionalLight(0xfff3db,1.24);
+  sun.position.set(4,7,-4);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(512,512);
+  Object.assign(sun.shadow.camera,{left:-3.6,right:3.6,top:3.6,bottom:-3.6,near:.1,far:18});
+  sun.shadow.normalBias=.018;
+  const rim=new THREE.DirectionalLight(0xcde6ff,.51);
+  rim.position.set(-4,3,4);
+  scene.add(ground,sun,rim,new THREE.HemisphereLight(0xffffff,0x939db3,.87));
+  const view={color,paint:new Set(),renderer,scene,camera,area,angle:-.83,wheels:[]};
+  views.push(view);
+  new ResizeObserver(()=>{
+    const w=area.clientWidth,h=area.clientHeight;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+    const distance=10.17/Math.min(1.35,camera.aspect);
+    camera.position.set(0,.61+.29*distance,-distance);
+    camera.lookAt(0,.61,0);
+  }).observe(area);
+  area.onpointerdown=e=>{
+    area.setPointerCapture(e.pointerId);
+    view.drag=e.clientX;
+    rotate.setAttribute('aria-pressed',false);
+  };
+  area.onpointermove=e=>{
+    if(view.drag!=null){
+      view.angle+=(e.clientX-view.drag)*.016;
+      view.drag=e.clientX;
+    }
+  };
+  area.onlostpointercapture=()=>view.drag=null;
+  try{
+    const response=await fetch('cars/'+name+'.glb');
+    if(!response.ok) throw Error(response.statusText);
+    const bytes=await response.arrayBuffer();
+    const gltf=await new Promise((resolve,reject)=>loader.parse(bytes,'',resolve,reject));
+    const car=gltf.scene;
+    let count=0;
+    car.traverse(o=>{
+      if(!o.isMesh) return;
+      o.castShadow=true;
+      count+=o.geometry.index.count/3;
+      if(o.material.name==='Paint') view.paint.add(o.material);
+    });
+    recolor(view);
+    view.wheels=['FL','FR','RL','RR'].map(id=>car.getObjectByName('Wheel_'+id));
+    scene.add(car);
+    view.car=car;
+    stats.textContent=count.toLocaleString('en-US')+' triangles · '+(bytes.byteLength/1000).toFixed(1)+' KB';
+  }catch(error){
+    stats.textContent='Load failed';
+    console.error(name,error);
+  }
+}
+setup('comet','Mid-engine wedge',colors.Red);
+setup('brawler','Muscle coupe',colors.Blue);
+setup('kite','Hot hatch',colors.Yellow);
+setup('rook','Grand tourer','#36ad95');
+
+let last=performance.now(),roll=0;
+function render(now){
+  const dt=Math.min(.1,(now-last)/1000);
+  last=now;
+  if(active(drive)) roll-=dt*5;
+  for(const v of views){
+    if(!v.car) continue;
+    if(active(rotate)) v.angle+=dt*.21;
+    v.car.rotation.y=v.angle;
+    v.wheels.forEach((wheel,i)=>{
+      const steer=i<2 && active(drive) ? .34*Math.sin(now*.002) : 0;
+      wheel.rotation.set(roll,steer,0,'YXZ');
+    });
+    v.renderer.render(v.scene,v.camera);
+  }
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
