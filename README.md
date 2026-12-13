@@ -1,6 +1,6 @@
 # Street Race
 
-Online street racing in the browser. Night city, rain, neon, up to 8 friends per race.
+Online street racing in the browser. Sunny city streets, up to 8 friends per race.
 
 ## Play locally
 ```bash

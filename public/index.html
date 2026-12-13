@@ -5,14 +5,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--pink:#ff2e88;--cyan:#2ef2ff}
+:root{color-scheme:dark;--pink:#ff5a1f;--cyan:#ffd23d}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;background:#150f28;color:#f1eefc;font:16px/1.45 'Chakra Petch',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#2a221c;color:#f1eefc;font:16px/1.45 'Chakra Petch',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:5;overflow:auto;background:radial-gradient(ellipse at 50% 120%,rgba(255,46,136,.25),transparent 60%),linear-gradient(180deg,rgba(10,8,22,.15),rgba(10,8,22,.7))}
-.card{max-width:460px;width:100%;padding:24px;background:rgba(14,11,30,.84);border:1px solid rgba(46,242,255,.35);border-radius:14px;backdrop-filter:blur(6px)}
-h1{margin:0 0 6px;font-size:clamp(38px,8vw,52px);line-height:1.02;color:#fff;text-shadow:0 0 18px rgba(255,46,136,.85)}
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:5;overflow:auto;background:radial-gradient(ellipse at 50% 120%,rgba(255,90,31,.22),transparent 60%),linear-gradient(180deg,rgba(20,14,10,.05),rgba(20,14,10,.6))}
+.card{max-width:460px;width:100%;padding:24px;background:rgba(22,18,16,.86);border:1px solid rgba(255,210,61,.35);border-radius:14px;backdrop-filter:blur(6px)}
+h1{margin:0 0 6px;font-size:clamp(38px,8vw,52px);line-height:1.02;color:#fff;text-shadow:0 2px 0 #b8350a,0 0 22px rgba(255,90,31,.6)}
 h2{margin:0 0 12px;font-size:32px;line-height:1.05}
 .card p{margin:0 0 16px;color:#cdc7ea}
 label,.lab{display:block;font-size:14px;color:#a9a2cc;margin:0 0 6px}
@@ -23,20 +23,20 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-o
 .paint button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.15);cursor:pointer;padding:0}
 .paint button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.28)}
 button{font-family:'Chakra Petch',sans-serif}
-.main{width:100%;min-height:52px;border:0;border-radius:10px;background:var(--pink);color:#fff;font-weight:700;font-size:19px;cursor:pointer;box-shadow:0 0 24px rgba(255,46,136,.5);margin:4px 0 14px}
+.main{width:100%;min-height:52px;border:0;border-radius:10px;background:var(--pink);color:#fff;font-weight:700;font-size:19px;cursor:pointer;box-shadow:0 6px 20px rgba(255,90,31,.4);margin:4px 0 14px}
 .main:disabled{opacity:.45;cursor:default;box-shadow:none}
 .row{display:flex;gap:8px;margin:0 0 14px}
-.row button,.sec{flex:none;min-height:46px;padding:0 16px;border-radius:10px;border:1px solid rgba(46,242,255,.5);background:rgba(46,242,255,.12);color:#fff;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+.row button,.sec{flex:none;min-height:46px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,210,61,.5);background:rgba(255,210,61,.12);color:#fff;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
 #code{text-transform:uppercase;letter-spacing:.2em;flex:1}
 .err{color:#ff7aa8;font-size:14px;min-height:20px}
-.code{font-size:44px;font-weight:700;letter-spacing:.18em;color:var(--cyan);text-shadow:0 0 16px rgba(46,242,255,.6);margin:0 0 10px;line-height:1.1}
+.code{font-size:44px;font-weight:700;letter-spacing:.18em;color:var(--cyan);text-shadow:0 0 16px rgba(255,210,61,.45);margin:0 0 10px;line-height:1.1}
 ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}
 li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05)}
 li i{width:14px;height:14px;border-radius:50%;flex:none}
 li small{margin-left:auto;color:#a9a2cc}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
 .modes button{min-height:56px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font-weight:600;font-size:15px;cursor:pointer;padding:6px}
-.modes button[aria-pressed=true]{border-color:var(--pink);background:rgba(255,46,136,.25)}
+.modes button[aria-pressed=true]{border-color:var(--pink);background:rgba(255,90,31,.25)}
 .modes button:disabled{cursor:default}
 .modes small{display:block;color:#a9a2cc;font-weight:500;font-size:13px}
 .note{font-size:14px;color:#a9a2cc;text-align:center}
@@ -49,11 +49,11 @@ ol li::before{content:counter(r);font-weight:700;width:22px;color:var(--cyan)}
 #pos small{font-size:22px;color:#cdc7ea}
 #lap,#time{font-size:17px;font-weight:600;color:var(--cyan)}
 #tr{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-#map{width:150px;height:150px;border-radius:12px;border:1px solid rgba(46,242,255,.35);background:rgba(10,8,22,.6)}
+#map{width:150px;height:150px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(20,20,24,.6)}
 #quit{pointer-events:auto;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(14,11,30,.7);color:#fff;font-size:14px;cursor:pointer}
-#arrow{position:absolute;left:50%;top:14px;margin-left:-28px;width:56px;height:56px;filter:drop-shadow(0 0 8px rgba(46,242,255,.8))}
+#arrow{position:absolute;left:50%;top:14px;margin-left:-28px;width:56px;height:56px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 #cpd{position:absolute;left:50%;top:72px;transform:translateX(-50%);font-size:14px;font-weight:600;color:#e5e0ff;text-shadow:0 0 8px #000}
-#spd{position:absolute;right:18px;bottom:16px;text-align:right;text-shadow:0 0 12px rgba(46,242,255,.7)}
+#spd{position:absolute;right:18px;bottom:16px;text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 #spd b{font-size:48px;line-height:1;color:#fff}
 #spd span{font-size:15px;color:var(--cyan);margin-left:4px}
 #feed{position:absolute;left:16px;top:120px;display:grid;gap:4px;font-size:14px}
@@ -63,7 +63,7 @@ ol li::before{content:counter(r);font-weight:700;width:22px;color:var(--cyan)}
 #pad{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:14px;gap:10px;z-index:3}
 #pad div{display:flex;gap:10px}
 #pad button{width:74px;height:74px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(14,11,30,.55);color:#fff;font-weight:700;font-size:15px;touch-action:none}
-#pad button.on{background:rgba(255,46,136,.6)}
+#pad button.on{background:rgba(255,90,31,.6)}
 body.touch #spd{bottom:110px}
 @media (max-width:600px){#pos{font-size:40px}#map{width:110px;height:110px}#spd b{font-size:38px}}
 </style></head><body>
@@ -71,7 +71,7 @@ body.touch #spd{bottom:110px}
 
 <div id="menu" class="screen"><div class="card">
   <h1>Street Race</h1>
-  <p>Night races through the city with your friends. Create a race, send the link, line up and go.</p>
+  <p>Street races through the city with your friends. Create a race, send the link, line up and go.</p>
   <label>Your name<input id="name" maxlength="16" placeholder="Driver" autocomplete="nickname"></label>
   <div class="lab" style="margin-top:14px">Paint</div>
   <div class="paint" id="paint"></div>
@@ -104,7 +104,7 @@ body.touch #spd{bottom:110px}
 
 <div id="hud" hidden>
   <div id="tl"><div id="pos">1<small>/1</small></div><div id="lap">Lap 1/3</div><div id="time">0:00.000</div></div>
-  <svg id="arrow" viewBox="0 0 56 56"><path d="M28 4 L46 40 L28 31 L10 40 Z" fill="#2ef2ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+  <svg id="arrow" viewBox="0 0 56 56"><path d="M28 4 L46 40 L28 31 L10 40 Z" fill="#ffd23d" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
   <div id="cpd"></div>
   <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="quit">Leave race</button></div>
   <div id="feed"></div>
@@ -114,11 +114,6 @@ body.touch #spd{bottom:110px}
 <div id="pad"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="drift">Drift</button><button data-k="down">Brake</button><button data-k="up">Gas</button></div></div>
 
 <script src="/vendor/three/build/three.min.js"></script>
-<script src="/vendor/three/examples/js/shaders/CopyShader.js"></script>
-<script src="/vendor/three/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="/vendor/three/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="/vendor/three/examples/js/postprocessing/RenderPass.js"></script>
-<script src="/vendor/three/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="/vendor/three/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="/vendor/three/examples/js/objects/Sky.js"></script>
 <script src="/game.js"></script>
 </body></html>
