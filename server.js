@@ -127,6 +127,19 @@ function handle(ws, m) {
       p.state = m.s;
       return;
     }
+    case 'fx': {
+      if (!room || room.phase !== 'race' || !m.fx || typeof m.fx !== 'object') return;
+      const out = JSON.stringify({ t: 'fx', from: ws.id, fx: m.fx });
+      if (out.length > 400) return;
+      for (const p of room.players.values()) if (p.id !== ws.id && p.ws.readyState === 1) p.ws.send(out);
+      return;
+    }
+    case 'hit': {
+      const target = room && room.phase === 'race' && room.players.get(m.to);
+      if (!target || target.id === ws.id) return;
+      send(target.ws, { t: 'hit', from: ws.id, kind: String(m.kind || '').slice(0, 12), x: Number(m.x) || 0, z: Number(m.z) || 0 });
+      return;
+    }
     case 'finish': {
       const p = room && room.players.get(ws.id);
       if (!p || !p.inRace || p.finish != null || room.phase !== 'race') return;

@@ -56,7 +56,7 @@ ol li::before{content:counter(r);font-weight:700;width:22px;color:var(--cyan)}
 #spd{position:absolute;right:18px;bottom:16px;text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 #spd b{font-size:48px;line-height:1;color:#fff}
 #spd span{font-size:15px;color:var(--cyan);margin-left:4px}
-#feed{position:absolute;left:16px;top:120px;display:grid;gap:4px;font-size:14px}
+#feed{position:absolute;left:16px;top:250px;display:grid;gap:4px;font-size:14px}
 #feed div{background:rgba(14,11,30,.7);padding:4px 10px;border-radius:8px}
 #big{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4;font-size:clamp(60px,16vw,140px);font-weight:700;color:#fff;text-shadow:0 0 30px var(--pink);text-align:center;line-height:1}
 #big small{display:block;font-size:22px;color:#e5e0ff;text-shadow:0 0 10px #000;margin-top:10px}
@@ -65,13 +65,24 @@ ol li::before{content:counter(r);font-weight:700;width:22px;color:var(--cyan)}
 #pad button{width:74px;height:74px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(14,11,30,.55);color:#fff;font-weight:700;font-size:15px;touch-action:none}
 #pad button.on{background:rgba(255,90,31,.6)}
 body.touch #spd{bottom:110px}
-@media (max-width:600px){#pos{font-size:40px}#map{width:110px;height:110px}#spd b{font-size:38px}}
+#item{position:absolute;left:16px;top:112px;width:96px;padding:8px;border-radius:14px;background:rgba(22,18,16,.72);border:2px solid rgba(255,255,255,.35);text-align:center;pointer-events:auto;cursor:pointer}
+#item.has{border-color:#ffd23d;box-shadow:0 0 18px rgba(255,210,61,.5)}
+#itemic{height:56px}#itemic svg{width:56px;height:56px}
+#itemnm{display:block;font-size:13px;font-weight:600;line-height:1.2}
+#item small{display:block;font-size:12px;color:#cfc6bb}
+body.touch #item small{display:none}
+#cells{position:absolute;left:16px;top:222px;font-size:14px;color:#fff;text-shadow:0 1px 4px #000}
+#cells b{font-size:20px;color:#ff9a1f}
+#dbar{position:absolute;left:50%;bottom:22px;width:min(260px,40vw);margin-left:calc(min(260px,40vw)/-2);height:10px;border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden}
+#dbar i{display:block;height:100%;width:0;border-radius:5px}
+body.touch #dbar{bottom:104px}
+@media (max-width:600px){#pad button{width:58px;height:62px;font-size:13px}#pad,#pad div{gap:6px}#pos{font-size:40px}#map{width:110px;height:110px}#spd b{font-size:38px}}
 </style></head><body>
 <canvas id="c"></canvas>
 
 <div id="menu" class="screen"><div class="card">
   <h1>Street Race</h1>
-  <p>Street races through the city with your friends. Create a race, send the link, line up and go.</p>
+  <p>Street races through the city with your friends. Grab item boxes, collect energy cells, hold a drift to charge a turbo.</p>
   <label>Your name<input id="name" maxlength="16" placeholder="Driver" autocomplete="nickname"></label>
   <div class="lab" style="margin-top:14px">Paint</div>
   <div class="paint" id="paint"></div>
@@ -108,10 +119,13 @@ body.touch #spd{bottom:110px}
   <div id="cpd"></div>
   <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="quit">Leave race</button></div>
   <div id="feed"></div>
+  <div id="item" title="Use item (E)"><div id="itemic"></div><span id="itemnm">No item</span><small>E to use</small></div>
+  <div id="cells"><b id="celln">0</b>/10 cells</div>
+  <div id="dbar"><i></i></div>
   <div id="spd"><b id="kmh">0</b><span>km/h</span></div>
 </div>
 <div id="big"></div>
-<div id="pad"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="drift">Drift</button><button data-k="down">Brake</button><button data-k="up">Gas</button></div></div>
+<div id="pad"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button id="useitem">Item</button><button data-k="drift">Drift</button><button data-k="down">Brake</button><button data-k="up">Gas</button></div></div>
 
 <script src="/vendor/three/build/three.min.js"></script>
 <script src="/vendor/three/examples/js/objects/Sky.js"></script>

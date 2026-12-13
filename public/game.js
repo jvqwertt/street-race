@@ -221,6 +221,7 @@ function nameTag(text, color) {
   const t = cv(256, 64, g => { g.fillStyle = 'rgba(20,20,26,.72)'; g.beginPath(); g.roundRect ? g.roundRect(4, 8, 248, 48, 12) : g.rect(4, 8, 248, 48); g.fill(); g.fillStyle = color; g.fillRect(16, 24, 16, 16); g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textBaseline = 'middle'; g.fillText(text, 42, 33, 200); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(4, 1, 1); s.position.y = 2.7; s.renderOrder = 3; return s;
 }
+const flameM0 = new THREE.SpriteMaterial({ map: softT, color: 0x6fb8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 function makeCar(color, opts = {}) {
   const paint = new THREE.MeshPhysicalMaterial({ color, roughness: .32, metalness: .55, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.2 });
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -245,9 +246,13 @@ function makeCar(color, opts = {}) {
     for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(SPOKE, chrome); sp.scale.set(1, 1, 1); sp.rotation.x = k * Math.PI * 2 / 5; spin.add(sp); }
     g.add(piv); wheels.push({ piv, spin, front: z < 0 });
   }
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0x5fe8ff, emissive: 0x13a3a8, emissiveIntensity: .5, transparent: true, opacity: .28, roughness: .1, depthWrite: false }));
+  bubble.scale.set(1.6, 1.15, 3); bubble.position.y = .8; bubble.visible = false; g.add(bubble);
+  const flames = [-.35, .35].map(x => { const f = new THREE.Sprite(flameM0); f.position.set(x, .38, 2.65); f.visible = false; body.add(f); return f; });
+  const dglow = [-.9, .9].map(x => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: softT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(x, .25, 1.5); f.visible = false; g.add(f); return f; });
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = .03; g.add(blob);
   linearize(g); scene.add(g);
-  const c = { g, body, wheels, tail, paint, x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, vf: 0, vl: 0, smokeT: 0 };
+  const c = { g, body, wheels, tail, paint, bubble, flames, dglow, x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, vf: 0, vl: 0, smokeT: 0, boost: 0, spin: 0, shield: 0, cells: 0, dc: 0, item: null };
   if (opts.name) g.add(c.tag = nameTag(opts.name, color));
   c.dispose = () => scene.remove(g);
   return c;
@@ -306,7 +311,12 @@ const MAX = 62;
 function step(c, inp, dt) {
   const fx = -Math.sin(c.h), fz = -Math.cos(c.h), rx = Math.cos(c.h), rz = -Math.sin(c.h);
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
-  if (inp.up) vf += (vf < MAX ? 21 * (1 - Math.max(0, vf) / (MAX * 1.15)) : 0) * dt;
+  if (c.spin > 0) inp = {};
+  const top = MAX * (1 + c.cells * .015) * (c.boost > 0 ? 1.3 : 1);
+  if (inp.up) vf += (vf < top ? (c.boost > 0 ? 36 : 21 + c.cells * .4) * (1 - Math.max(0, vf) / (top * 1.15)) : 0) * dt;
+  if (c.boost > 0 && vf < top) vf += 14 * dt;
+  if (vf > top) vf -= (vf - top) * 1.5 * dt;
+  if (c.spin > 0) { vf *= Math.exp(-2 * dt); vl *= Math.exp(-2 * dt); }
   if (inp.down) vf -= (vf > .5 ? 34 : 9) * dt;
   vf = Math.max(-14, vf);
   vf -= vf * (inp.up || inp.down ? .05 : .35) * dt;
@@ -370,10 +380,12 @@ function onMsg(m) {
     case 'error': err(m.msg); break;
     case 'lobby': lobby = m; hostId = m.host; if (!$('lobby').hidden) renderLobby(); else if (!race.on && $('results').hidden) { showScreen('lobby'); renderLobby(); } break;
     case 'start': startRace(m); break;
-    case 's': for (const [id, x, z, h, vx, vz, steer, prog] of m.s) { if (id === myId) continue; const r = remotes.get(id); if (r) { r.s = { x, z, h, vx, vz, steer, prog }; r.at = performance.now(); } } break;
+    case 's': for (const [id, x, z, h, vx, vz, steer, prog, fl] of m.s) { if (id === myId) continue; const r = remotes.get(id); if (r) { r.s = { x, z, h, vx, vz, steer, prog, fl: fl | 0 }; r.at = performance.now(); } } break;
     case 'finish': race.finishes[m.id] = m.time; { const p = lobby && lobby.players.find(q => q.id === m.id); feed(`${p ? p.name : 'A driver'} finished · ${fmt(m.time)}`); } break;
     case 'left': { const r = remotes.get(m.id); if (r) { feed(`${r.name} left`); r.car.dispose(); remotes.delete(m.id); } } break;
     case 'results': showResults(m.list); break;
+    case 'fx': if (race.on && m.fx && typeof m.fx === 'object') onFx(m.from, m.fx); break;
+    case 'hit': if (race.on && !race.finished) getHit(m.kind, +m.x || 0, +m.z || 0); break;
   }
 }
 function feed(t) { const d = document.createElement('div'); d.textContent = t; $('feed').prepend(d); setTimeout(() => d.remove(), 5000); }
@@ -393,6 +405,7 @@ function startRace(m) {
   remotes.clear();
   Object.assign(race, { on: true, track, passed: 0, finished: false, finishes: {}, t0: performance.now() + m.in });
   for (const k in K) K[k] = 0;
+  clearArcade(); buildPickups(track); Object.assign(me, { boost: 0, spin: 0, shield: 0, cells: 0, dc: 0 }); setItem(null); rolling = 0;
   placeOnGrid(me, track, m.slots[myId] ?? 0);
   for (const [ids, slot] of Object.entries(m.slots)) {
     const id = +ids; if (id === myId) continue;
@@ -407,7 +420,7 @@ function startRace(m) {
   camPos.set(me.x + Math.sin(me.h) * 9, 3.2, me.z + Math.cos(me.h) * 9);
 }
 function endLocalRace() {
-  race.on = false; gate.visible = false; $('hud').hidden = true; $('pad').style.display = 'none'; $('big').innerHTML = '';
+  race.on = false; gate.visible = false; clearArcade(); setItem(null); Object.assign(me, { boost: 0, spin: 0, shield: 0, dc: 0 }); carFx(me, {}); $('hud').hidden = true; $('pad').style.display = 'none'; $('big').innerHTML = '';
   for (const r of remotes.values()) r.car.dispose();
   remotes.clear();
 }
@@ -441,6 +454,172 @@ function drawMap() {
   mc.save(); mc.translate(mx(me.x), mx(me.z)); mc.rotate(-me.h); mc.fillStyle = '#fff'; mc.beginPath(); mc.moveTo(0, -13); mc.lineTo(9, 10); mc.lineTo(-9, 10); mc.fill(); mc.restore();
 }
 
+// ================= arcade layer: item boxes, energy cells, drift boost, weapons =================
+const ITEMS = {
+  nitro:  { name: 'Nitro', svg: '<path d="M22 6h12v6h-12zM18 12h20v34a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z" fill="#1f6fd1"/><path d="M30 18l-8 14h6l-2 12 9-16h-6z" fill="#ffd23d"/>' },
+  rocket: { name: 'Homing rocket', svg: '<path d="M28 4c8 6 10 16 9 30H19C18 20 20 10 28 4z" fill="#e8401c"/><circle cx="28" cy="20" r="4" fill="#fff"/><path d="M19 30l-7 12h8zM37 30l7 12h-8z" fill="#888"/><path d="M23 36h10l-5 14z" fill="#ffb040"/>' },
+  oil:    { name: 'Oil slick', svg: '<path d="M28 8c8 12 14 20 14 28a14 14 0 0 1-28 0c0-8 6-16 14-28z" fill="#22252b"/><ellipse cx="22" cy="36" rx="3" ry="5" fill="#6a7cff" opacity=".7"/>' },
+  spikes: { name: 'Spike strip', svg: '<rect x="4" y="34" width="48" height="8" rx="2" fill="#555"/><path d="M6 34l5-14 5 14zM16 34l5-14 5 14zM26 34l5-14 5 14zM36 34l5-14 5 14z" fill="#cfd3da"/>' },
+  wave:   { name: 'Shockwave', svg: '<circle cx="28" cy="28" r="6" fill="#ffd23d"/><circle cx="28" cy="28" r="14" fill="none" stroke="#ff8a1f" stroke-width="4"/><circle cx="28" cy="28" r="22" fill="none" stroke="#e8401c" stroke-width="3" opacity=".7"/>' },
+  shield: { name: 'Shield', svg: '<path d="M28 4l20 8v12c0 14-9 24-20 28C17 48 8 38 8 24V12z" fill="#13a3a8"/><path d="M28 12l12 5v8c0 9-5 15-12 18z" fill="#7fe6e8"/>' },
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+// leaders get defensive items, drivers at the back get the strong ones
+const ODDS = { front: { oil: 3, spikes: 3, shield: 2, nitro: 1, wave: 1, rocket: 0 }, mid: { oil: 2, spikes: 2, shield: 2, nitro: 2, wave: 2, rocket: 2 }, back: { oil: 0, spikes: 1, shield: 1, nitro: 3, wave: 2, rocket: 4 } };
+function rollItem() {
+  const [p, n] = position(), f = n < 2 ? .5 : (p - 1) / (n - 1), t = ODDS[f < .34 ? 'front' : f > .66 ? 'back' : 'mid'];
+  let sum = 0; for (const k in t) sum += t[k];
+  let r = Math.random() * sum; for (const k in t) { r -= t[k]; if (r <= 0) return k; } return 'nitro';
+}
+
+const boxT = cv(128, 128, g => { const gr = g.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, '#ff3d7f'); gr.addColorStop(.5, '#ffb02e'); gr.addColorStop(1, '#2ec5ff'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 8; g.strokeRect(6, 6, 116, 116); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(72, 18); g.lineTo(38, 70); g.lineTo(60, 70); g.lineTo(52, 110); g.lineTo(90, 52); g.lineTo(67, 52); g.closePath(); g.fill(); });
+const boxM = new THREE.MeshStandardMaterial({ map: boxT, emissive: 0xffffff, emissiveMap: boxT, emissiveIntensity: .45, roughness: .3, transparent: true, opacity: .92 });
+const boxG = new THREE.BoxGeometry(1.7, 1.7, 1.7);
+const cellM = new THREE.MeshStandardMaterial({ color: 0xff9a1f, emissive: 0xff7a00, emissiveIntensity: .9, roughness: .25, metalness: .3 });
+const cellG = new THREE.OctahedronGeometry(.55, 0);
+const pickGroup = new THREE.Group(); scene.add(pickGroup);
+let pickups = [];
+function buildPickups(track) {
+  pickGroup.clear(); pickups = [];
+  const n = track.cps.length, segs = track.loop ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const a = track.cps[i], b = track.cps[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, px = -dz, pz = dx;
+    const rows = [28]; if (len >= 3 * P) rows.push(len - 28);
+    for (const d of rows) for (const o of [-5, 0, 5]) { const m = new THREE.Mesh(boxG, boxM); m.castShadow = true; m.position.set(a[0] + dx * d + px * o, 1.4, a[1] + dz * d + pz * o); pickGroup.add(m); pickups.push({ m, box: true, off: 0, ph: Math.random() * 6 }); }
+    for (let d = 40; d < len - 12; d += 11) {
+      if (rows.some(r => Math.abs(r - d) < 9)) continue;
+      const o = 4 * Math.sin(d / 18 + i), m = new THREE.Mesh(cellG, cellM); m.position.set(a[0] + dx * d + px * o, 1.1, a[1] + dz * d + pz * o); pickGroup.add(m); pickups.push({ m, box: false, off: 0, ph: Math.random() * 6 });
+    }
+  }
+}
+
+// hazards (oil, spikes) and rockets, shared through the server
+const oilT = cv(128, 128, g => { const r = g.createRadialGradient(64, 64, 10, 64, 64, 62); r.addColorStop(0, 'rgba(10,10,14,.95)'); r.addColorStop(.7, 'rgba(20,20,30,.9)'); r.addColorStop(1, 'rgba(20,20,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(120,140,255,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(50, 52, 18, 0, 3); g.stroke(); });
+const oilM = new THREE.MeshStandardMaterial({ map: oilT, transparent: true, roughness: .05, metalness: .6, depthWrite: false });
+const spikeM = new THREE.MeshStandardMaterial({ color: 0xc9ccd4, roughness: .3, metalness: .9 });
+const hazards = new Map(), rockets = new Map();
+let fxN = 0;
+const newId = () => myId + '-' + (++fxN);
+function addHazard(id, kind, x, z, h) {
+  if (hazards.has(id)) return;
+  let m;
+  if (kind === 'oil') { m = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), oilM); m.rotation.x = -Math.PI / 2; m.position.set(x, .04, z); m.renderOrder = 1; }
+  else { m = new THREE.Group(); const base = new THREE.Mesh(new THREE.BoxGeometry(5, .08, .6), trim); m.add(base); for (let i = -2; i <= 2; i += .5) { const s = new THREE.Mesh(new THREE.ConeGeometry(.12, .35, 5), spikeM); s.position.set(i, .2, 0); s.castShadow = true; m.add(s); } m.position.set(x, .05, z); m.rotation.y = h; }
+  scene.add(m); hazards.set(id, { kind, x, z, m, t: 25 });
+}
+function removeHazard(id) { const h = hazards.get(id); if (h) { scene.remove(h.m); hazards.delete(id); } }
+const rocketG = new THREE.Group();
+{ const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 1.2, 10), new THREE.MeshStandardMaterial({ color: 0xe8401c, roughness: .3 })); b.rotation.x = Math.PI / 2; rocketG.add(b); const n = new THREE.Mesh(new THREE.ConeGeometry(.18, .4, 10), new THREE.MeshStandardMaterial({ color: 0xf1f1f4 })); n.rotation.x = -Math.PI / 2; n.position.z = -.8; rocketG.add(n); }
+const flameM = new THREE.SpriteMaterial({ map: softT, color: 0xffa030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function addRocket(id, owner, target, x, z, h) {
+  if (rockets.has(id)) return;
+  const m = rocketG.clone(); const f = new THREE.Sprite(flameM); f.scale.setScalar(1.4); f.position.z = .9; m.add(f);
+  m.position.set(x, 1, z); scene.add(m); rockets.set(id, { owner, target, x, z, h, life: 6, m });
+}
+function removeRocket(id, boom) { const r = rockets.get(id); if (!r) return; if (boom) explode(r.x, r.z); scene.remove(r.m); rockets.delete(id); }
+const ringM = new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+const rings = [];
+function ring(x, z, max) { const m = new THREE.Mesh(new THREE.RingGeometry(.8, 1.4, 40), ringM.clone()); m.rotation.x = -Math.PI / 2; m.position.set(x, .3, z); scene.add(m); rings.push({ m, t: 0, max }); }
+function explode(x, z) { sparkBurst(x, z); sparkBurst(x, z); ring(x, z, 6); for (let i = 0; i < 6; i++) smoke(x + (Math.random() - .5) * 2, z + (Math.random() - .5) * 2, 0, 0); }
+function clearArcade() { for (const id of [...hazards.keys()]) removeHazard(id); for (const id of [...rockets.keys()]) removeRocket(id); for (const r of rings) scene.remove(r.m); rings.length = 0; pickGroup.clear(); pickups = []; }
+function carPos(id) { if (id === myId) return me; const r = remotes.get(id); return r ? r.car : null; }
+
+// item slot
+let rolling = 0;
+function setItem(k) { me.item = k; $('itemic').innerHTML = k ? `<svg viewBox="0 0 56 56">${ITEMS[k].svg}</svg>` : ''; $('itemnm').textContent = k ? ITEMS[k].name : 'No item'; $('item').classList.toggle('has', !!k); }
+function useItem() {
+  if (!race.on || !me.item || rolling > 0 || me.spin > 0 || race.t0 > performance.now()) return;
+  const k = me.item; setItem(null);
+  const fx = -Math.sin(me.h), fz = -Math.cos(me.h);
+  if (k === 'nitro') me.boost = Math.max(me.boost, 2.2);
+  else if (k === 'shield') me.shield = 10;
+  else if (k === 'oil' || k === 'spikes') { const id = newId(), x = me.x - fx * 4.5, z = me.z - fz * 4.5; addHazard(id, k, x, z, me.h); send({ t: 'fx', fx: { k: 'haz', id, kind: k, x, z, h: me.h } }); }
+  else if (k === 'rocket') {
+    // aim at the driver just ahead in the race, else the nearest car in front
+    const mine = myProgress(); let best = null, bv = Infinity;
+    for (const [id, r] of remotes) { if (race.finishes[id] != null) continue; const d = r.s.prog - mine; if (d > 0 && d < bv) { bv = d; best = id; } }
+    if (best == null) for (const [id, r] of remotes) { const dx = r.car.x - me.x, dz = r.car.z - me.z, d = Math.hypot(dx, dz); if ((dx * fx + dz * fz) / d > .5 && d < bv) { bv = d; best = id; } }
+    const id = newId(), x = me.x + fx * 3, z = me.z + fz * 3;
+    addRocket(id, myId, best, x, z, me.h); send({ t: 'fx', fx: { k: 'rocket', id, target: best, x, z, h: me.h } });
+  } else if (k === 'wave') {
+    ring(me.x, me.z, 16); send({ t: 'fx', fx: { k: 'wave', x: me.x, z: me.z } });
+    for (const [id, r] of remotes) if (Math.hypot(r.car.x - me.x, r.car.z - me.z) < 16) send({ t: 'hit', to: id, kind: 'wave', x: me.x, z: me.z });
+  }
+}
+function getHit(kind, x, z) {
+  if (me.shield > 0) { me.shield = 0; sparkBurst(me.x, me.z); feed('Shield blocked a hit'); return; }
+  if (kind === 'spikes') { me.vx *= .35; me.vz *= .35; me.spin = .6; }
+  else { me.spin = 1.3; me.vx *= .5; me.vz *= .5; }
+  if (kind === 'wave') { const dx = me.x - x, dz = me.z - z, d = Math.hypot(dx, dz) || 1; me.vx += dx / d * 16; me.vz += dz / d * 16; }
+  if (kind === 'rocket') explode(me.x, me.z);
+  me.cells = Math.max(0, me.cells - 3); shake = 1; me.boost = 0; me.dc = 0;
+}
+function onFx(from, f) {
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const sid = v => typeof v === 'string' && v.length < 24;
+  if (f.k === 'haz' && sid(f.id) && (f.kind === 'oil' || f.kind === 'spikes') && num(f.x) && num(f.z) && num(f.h)) addHazard(f.id, f.kind, f.x, f.z, f.h);
+  else if (f.k === 'rm' && sid(f.id)) removeHazard(f.id);
+  else if (f.k === 'rocket' && sid(f.id) && num(f.x) && num(f.z) && num(f.h)) addRocket(f.id, from, num(f.target) ? f.target : null, f.x, f.z, f.h);
+  else if (f.k === 'boom' && sid(f.id)) removeRocket(f.id, true);
+  else if (f.k === 'wave' && num(f.x) && num(f.z)) ring(f.x, f.z, 16);
+}
+function arcadeStep(dt, now) {
+  const go = race.on && race.t0 <= now;
+  // pickups
+  for (const p of pickups) {
+    if (p.off > 0) { p.off -= dt; p.m.visible = p.off <= 0; continue; }
+    p.m.rotation.y += dt * (p.box ? 1.2 : 3); p.m.position.y = (p.box ? 1.4 : 1.1) + Math.sin(time * 3 + p.ph) * .15;
+    if (!go || me.spin > 0) continue;
+    if (Math.hypot(p.m.position.x - me.x, p.m.position.z - me.z) < (p.box ? 2.3 : 2)) {
+      p.off = p.box ? 4 : 8; p.m.visible = false;
+      if (p.box) { sparkBurst(p.m.position.x, p.m.position.z); if (!me.item && rolling <= 0) rolling = .8; }
+      else if (me.cells < 10) me.cells++;
+    }
+  }
+  if (rolling > 0) { rolling -= dt; setItem(ITEM_KEYS[(time * 14 | 0) % ITEM_KEYS.length]); if (rolling <= 0) setItem(rollItem()); }
+  // hazards I drive into
+  for (const [id, h] of hazards) {
+    h.t -= dt; if (h.t <= 0) { removeHazard(id); continue; }
+    if (go && me.spin <= 0 && Math.hypot(h.x - me.x, h.z - me.z) < (h.kind === 'oil' ? 2.6 : 2.4)) { getHit(h.kind, h.x, h.z); removeHazard(id); send({ t: 'fx', fx: { k: 'rm', id } }); }
+  }
+  // rockets home in; only the owner decides a hit
+  for (const [id, r] of rockets) {
+    r.life -= dt;
+    const t = r.target != null ? carPos(r.target) : null;
+    if (t) { const want = Math.atan2(-(t.x - r.x), -(t.z - r.z)); r.h += THREE.MathUtils.clamp(wrap(want - r.h), -3.2 * dt, 3.2 * dt); }
+    r.x += -Math.sin(r.h) * 75 * dt; r.z += -Math.cos(r.h) * 75 * dt;
+    r.m.position.set(r.x, 1, r.z); r.m.rotation.y = r.h;
+    if (Math.random() < .5) smoke(r.x, r.z, 0, 0);
+    const probe = { x: r.x, z: r.z, vx: 0, vz: 0 };
+    const wall = collide(probe) > 0 || probe.x !== r.x || probe.z !== r.z;
+    if (r.owner === myId) {
+      const hitCar = t && Math.hypot(t.x - r.x, t.z - r.z) < 2.6;
+      if (hitCar || wall || r.life <= 0) { if (hitCar) send({ t: 'hit', to: r.target, kind: 'rocket', x: r.x, z: r.z }); send({ t: 'fx', fx: { k: 'boom', id } }); removeRocket(id, true); }
+    } else if (r.life <= -1) removeRocket(id, false);
+  }
+  for (let i = rings.length - 1; i >= 0; i--) { const g = rings[i]; g.t += dt; const k = g.t / .6; g.m.scale.setScalar(1 + k * g.max); g.m.material.opacity = .6 * (1 - k); if (k >= 1) { scene.remove(g.m); rings.splice(i, 1); } }
+  // my timers, drift charge
+  me.boost = Math.max(0, me.boost - dt); me.spin = Math.max(0, me.spin - dt); me.shield = Math.max(0, me.shield - dt);
+  if (go && me.spin <= 0 && K.drift && Math.abs(me.vl) > 2.5 && Math.abs(me.vf) > 12) me.dc += dt;
+  else if (!K.drift && me.dc > 0) { const lvl = me.dc > 2.2 ? 3 : me.dc > 1.4 ? 2 : me.dc > .7 ? 1 : 0; if (lvl) me.boost = Math.max(me.boost, [0, .7, 1.1, 1.6][lvl]); me.dc = 0; }
+  const lvl = me.dc > 2.2 ? 3 : me.dc > 1.4 ? 2 : me.dc > .7 ? 1 : 0;
+  $('dbar').firstChild.style.width = Math.min(100, me.dc / 2.2 * 100) + '%';
+  $('dbar').firstChild.style.background = ['#888', '#3fa9ff', '#ff8a1f', '#c04bff'][lvl];
+  $('celln').textContent = me.cells;
+  carFx(me, { shield: me.shield > 0, boost: me.boost > 0, spin: me.spin, dl: lvl });
+}
+const DRIFT_COL = [0, 0x3fa9ff, 0xff8a1f, 0xc04bff];
+function carFx(c, f) {
+  c.bubble.visible = !!f.shield;
+  for (const s of c.flames) { s.visible = !!f.boost; s.scale.setScalar(.9 + Math.random() * .6); }
+  for (const s of c.dglow) { s.visible = f.dl > 0; if (f.dl) s.material.color.setHex(DRIFT_COL[f.dl]); s.scale.setScalar(.8 + Math.random() * .5); }
+  c.body.rotation.y = f.spin > 0 ? f.spin * Math.PI * 3 : 0;
+}
+const flags = () => (me.shield > 0 ? 1 : 0) | (me.boost > 0 ? 2 : 0) | (me.spin > 0 ? 4 : 0);
+addEventListener('keydown', e => { if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); useItem(); } });
+$('useitem').addEventListener('pointerdown', e => { e.preventDefault(); useItem(); });
+$('item').addEventListener('click', useItem);
+
 // ================= main loop =================
 const camPos = new THREE.Vector3(0, 6, 200), look = new THREE.Vector3();
 let last = performance.now(), time = 0, shake = 0;
@@ -466,7 +645,7 @@ function frame(t) {
         else placeGate(gate, race.track, nextIdx());
       }
     }
-    if (now - race.lastSend > 50) { race.lastSend = now; send({ t: 'state', s: [+me.x.toFixed(2), +me.z.toFixed(2), +me.h.toFixed(3), +me.vx.toFixed(2), +me.vz.toFixed(2), +me.steer.toFixed(2), +myProgress().toFixed(1)] }); }
+    if (now - race.lastSend > 50) { race.lastSend = now; send({ t: 'state', s: [+me.x.toFixed(2), +me.z.toFixed(2), +me.h.toFixed(3), +me.vx.toFixed(2), +me.vz.toFixed(2), +me.steer.toFixed(2), +myProgress().toFixed(1), flags()] }); }
     // remote cars: extrapolate from the last update, then ease toward it
     for (const r of remotes.values()) {
       const age = Math.min(.25, (now - r.at) / 1000), s = r.s, c = r.car, k = Math.min(1, dt * 12);
@@ -474,8 +653,9 @@ function frame(t) {
       if (Math.hypot(tx - c.x, tz - c.z) > 25) { c.x = tx; c.z = tz; } else { c.x += (tx - c.x) * k; c.z += (tz - c.z) * k; }
       c.h += wrap(s.h - c.h) * k; c.steer = s.steer; c.vx = s.vx; c.vz = s.vz;
       c.vf = -Math.sin(c.h) * s.vx - Math.cos(c.h) * s.vz; c.vl = Math.cos(c.h) * s.vx - Math.sin(c.h) * s.vz;
-      sync(c, dt); carSmoke(c, dt);
+      sync(c, dt); carSmoke(c, dt); carFx(c, { shield: s.fl & 1, boost: s.fl & 2, spin: s.fl & 4 ? (time * 1.6) % 1.3 + .01 : 0 });
     }
+    arcadeStep(dt, now);
     // HUD
     const [p, of] = position();
     $('pos').innerHTML = `${p}<small>/${of}</small>`;
